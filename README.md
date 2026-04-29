@@ -1,25 +1,123 @@
-# CODING AGENTS: READ THIS FIRST
+# VITRUVIA / 01 — Anatomia Muscolare
 
-This is a **handoff bundle** from Claude Design (claude.ai/design).
+Esperienza scroll-driven full screen sull'anatomia muscolare umana. L'utente parte dalla testa e scende fino ai piedi, osservando il corpo in 3D mentre cinque stop narrativi evidenziano i muscoli principali con HUD futuristici.
 
-A user mocked up designs in HTML/CSS/JS using an AI design tool, then exported this bundle so a coding agent can implement the designs for real.
+## Stack
 
-## What you should do — IMPORTANT
+- **React 18** + **Vite 5**
+- **React Three Fiber** + **drei** + **Three.js** per la scena 3D
+- **GSAP + ScrollTrigger** per lo scroll-driven storytelling
+- Font: Space Grotesk · Fraunces · JetBrains Mono
 
-**Read the chat transcripts first.** There are 1 chat transcript(s) in `chats/`. The transcripts show the full back-and-forth between the user and the design assistant — they tell you **what the user actually wants** and **where they landed** after iterating. Don't skip them. The final HTML files are the output, but the chat is where the intent lives.
+## Sviluppo locale
 
-**Read `project/Anatomia.html` in full.** The user had this file open when they triggered the handoff, so it's almost certainly the primary design they want built. Read it top to bottom — don't skim. Then **follow its imports**: open every file it pulls in (shared components, CSS, scripts) so you understand how the pieces fit together before you start implementing.
+```bash
+npm install
+npm run dev
+```
 
-**If anything is ambiguous, ask the user to confirm before you start implementing.** It's much cheaper to clarify scope up front than to build the wrong thing.
+Apri http://localhost:5173.
 
-## About the design files
+## Build di produzione
 
-The design medium is **HTML/CSS/JS** — these are prototypes, not production code. Your job is to **recreate them pixel-perfectly** in whatever technology makes sense for the target codebase (React, Vue, native, whatever fits). Match the visual output; don't copy the prototype's internal structure unless it happens to fit.
+```bash
+npm run build
+npm run preview
+```
 
-**Don't render these files in a browser or take screenshots unless the user asks you to.** Everything you need — dimensions, colors, layout rules — is spelled out in the source. Read the HTML and CSS directly; a screenshot won't tell you anything they don't.
+L'output finisce in `dist/`.
 
-## Bundle contents
+## Struttura del progetto
 
-- `README.md` — this file
-- `chats/` — conversation transcripts (read these!)
-- `project/` — the `Test` project files (HTML prototypes, assets, components)
+```
+.
+├── public/
+│   └── assets/
+│       └── human-anatomy.glb        # modello 3D (CC BY 4.0)
+├── src/
+│   ├── components/
+│   │   ├── BgLayers.jsx             # grid + noise + vignette
+│   │   ├── TopChrome.jsx            # brand + telemetria UTC
+│   │   ├── Rail.jsx                 # mini-mappa stop laterale
+│   │   ├── Telemetry.jsx            # scroll/cam/rot live readout
+│   │   ├── Stage.jsx                # R3F Canvas + lights + Suspense
+│   │   ├── Model.jsx                # GLB load + camera path + highlight
+│   │   ├── Highlight.jsx            # overlay SVG ellisse cyan
+│   │   ├── Hero.jsx
+│   │   ├── Stop.jsx                 # HUD card per muscolo
+│   │   ├── Scramble.jsx             # wrapper testo glitch
+│   │   ├── Loading.jsx
+│   │   └── Outro.jsx                # credits / licenza
+│   ├── data/
+│   │   └── stops.js                 # config dei 5 muscoli
+│   ├── hooks/
+│   │   ├── useScrollProgress.js     # GSAP ScrollTrigger → store
+│   │   └── useScramble.js           # text scramble effect
+│   ├── store.js                     # pub/sub scroll progress + active stop
+│   ├── App.jsx
+│   ├── main.jsx
+│   └── styles.css
+├── index.html
+├── vite.config.js
+└── vercel.json
+```
+
+## Architettura
+
+- **Scroll progress.** `useScrollProgress` registra un `ScrollTrigger` su `document.body` (`top top → bottom bottom`) e pubblica il `progress` 0..1 nello store globale (`src/store.js`). Lo store usa un piccolo pub/sub manuale: il React tree non si re-renderizza ad ogni frame.
+- **Camera & rotazione.** `Model.jsx` legge il valore di scroll dentro `useFrame` e calcola interpolazione tra keyframes (testa → 5 stop → piedi). La camera scende verticalmente con padding sopra/sotto, il modello ruota lentamente con offset per stop.
+- **Highlight muscolo.** Ogni stop definisce keyword di mesh-name (`deltoid`, `pectoral`, ecc). I mesh che combaciano ricevono un boost emissive cyan; gli altri vengono attenuati. In più un overlay SVG 2D ancorato in 3D al muscolo disegna un'ellisse cyan glow + ring tratteggiato che svanisce quando il muscolo è sul retro del modello.
+- **Testo scramble.** `useScramble` esegue 14 iterazioni progressive di caratteri random che si stabilizzano sul testo finale, preservando l'HTML originale (italics, bold).
+- **Ottimizzazioni performance.**
+  - `useGLTF.preload('/assets/human-anatomy.glb')` per caricare il GLB in parallelo.
+  - `<link rel="modulepreload">` sull'asset GLB in `index.html`.
+  - `dpr={[1, 2]}` clampa il pixel-ratio.
+  - Manual chunk split (`three`, `r3f`, `gsap`) in `vite.config.js`.
+  - Materiali clonati una volta sola al load; emissive aggiornato in-place senza realloc.
+  - Cache-control immutable lato Vercel sui file in `/assets/`.
+  - `prefers-reduced-motion` rispettato.
+
+## Deploy su Vercel
+
+### Opzione 1 — CLI
+
+```bash
+npm i -g vercel
+vercel
+```
+
+Al prompt:
+- Setup and deploy → `Y`
+- Link to existing project? → `N`
+- Project name → un nome a scelta
+- Override settings? → `N` (Vercel rileva Vite automaticamente)
+
+Per andare in produzione:
+
+```bash
+vercel --prod
+```
+
+### Opzione 2 — GitHub + dashboard
+
+1. Push del repo su GitHub.
+2. Su https://vercel.com/new importa il repository.
+3. Vercel rileva Vite. Build command = `npm run build`, output = `dist`.
+4. Deploy.
+
+`vercel.json` è già configurato con cache headers per il GLB e gli asset statici.
+
+## Personalizzazione
+
+- **Aggiungere/modificare un muscolo.** Edita `src/data/stops.js`: cambia `name`, `latin`, `rows`, `foot`, `anchor` (posizione 3D normalizzata 0..1), `shape` (raggi ellisse in unità mondo), `names` (keyword per mesh matching).
+- **Cambiare la palette.** Le custom property CSS sono in `src/styles.css` (`:root`).
+- **Sostituire il modello.** Sostituisci `public/assets/human-anatomy.glb` e aggiorna eventualmente la `targetHeight` in `src/components/Model.jsx`.
+
+## Credits
+
+> "Human-anatomy.glb" by **flixtlix**, licensed under **CC BY 4.0**.
+> Source: https://skfb.ly/pCHD6
+> License: https://creativecommons.org/licenses/by/4.0/
+> Modified for interactive web experience and muscle highlighting.
+
+Codice sorgente © VITRUVIA STUDIO 2026.
