@@ -1,0 +1,990 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>VITRUVIA / 01 — Anatomia Muscolare</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=JetBrains+Mono:wght@300;400;500;600&family=Fraunces:opsz,wght@9..144,200;9..144,300;9..144,400&display=swap">
+
+<style>
+  :root{
+    --bg:        #05070d;
+    --bg-2:      #070b15;
+    --ink:       #e6f1ff;
+    --ink-dim:   #8da3bf;
+    --ink-mute:  #4d6485;
+    --line:      rgba(125,211,252,0.18);
+    --line-soft: rgba(125,211,252,0.08);
+    --cyan:      #7dd3fc;
+    --cyan-2:    #38bdf8;
+    --cyan-deep: #0ea5e9;
+    --warn:      #fde68a;
+    --grid:      rgba(125,211,252,0.05);
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{background:var(--bg);color:var(--ink);font-family:"Space Grotesk",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+  body{
+    overflow-x:hidden;
+    background:
+      radial-gradient(1200px 800px at 70% 0%, rgba(14,165,233,0.08), transparent 60%),
+      radial-gradient(900px 700px at 0% 90%, rgba(56,189,248,0.05), transparent 60%),
+      var(--bg);
+  }
+  ::selection{background:rgba(125,211,252,0.3);color:#fff}
+
+  /* Background grid + noise --------------------------------------- */
+  .bg-grid{
+    position:fixed; inset:0; pointer-events:none; z-index:1;
+    background-image:
+      linear-gradient(var(--grid) 1px, transparent 1px),
+      linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+    background-size: 80px 80px;
+    mask-image: radial-gradient(ellipse 80% 70% at 50% 50%, #000 30%, transparent 90%);
+  }
+  .bg-noise{
+    position:fixed; inset:0; pointer-events:none; z-index:2; opacity:.5; mix-blend-mode:overlay;
+    background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0.55  0 0 0 0 0.75  0 0 0 0 1  0 0 0 0.06 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+  }
+  .vignette{
+    position:fixed; inset:0; pointer-events:none; z-index:3;
+    background: radial-gradient(ellipse 70% 60% at 50% 50%, transparent 50%, rgba(0,0,0,0.55) 100%);
+  }
+
+  /* 3D canvas — sticky full viewport ------------------------------- */
+  #stage{
+    position:fixed; inset:0; z-index:4;
+    pointer-events:none;
+  }
+  #stage canvas{ display:block; width:100%; height:100%; }
+  #hilite{
+    position:fixed; inset:0; width:100%; height:100%; z-index:5; pointer-events:none;
+    mix-blend-mode: screen;
+  }
+  .stage-loading{
+    position:fixed; inset:0; z-index:5; display:grid; place-items:center;
+    font-family:"JetBrains Mono",monospace; font-size:11px; letter-spacing:0.18em; color:var(--ink-dim);
+    transition:opacity .8s ease;
+  }
+  .stage-loading .pulse{
+    width:140px;height:1px;background:var(--line);margin-top:14px;overflow:hidden;position:relative;
+  }
+  .stage-loading .pulse::after{
+    content:""; position:absolute; inset:0; width:40%; background:var(--cyan); animation:scan 1.6s infinite linear;
+  }
+  @keyframes scan{0%{transform:translateX(-100%)}100%{transform:translateX(350%)}}
+
+  /* Top chrome ----------------------------------------------------- */
+  header.chrome{
+    position:fixed; top:0; left:0; right:0; z-index:30;
+    display:flex; justify-content:space-between; align-items:center;
+    padding:22px 32px; pointer-events:none;
+    font-family:"JetBrains Mono",monospace; font-size:11px; letter-spacing:0.16em; color:var(--ink-dim);
+    text-transform:uppercase;
+  }
+  header.chrome .brand{display:flex;gap:10px;align-items:center;color:var(--ink)}
+  header.chrome .brand .dot{width:6px;height:6px;background:var(--cyan);border-radius:50%;box-shadow:0 0 12px var(--cyan)}
+  header.chrome .meta{display:flex;gap:28px}
+  header.chrome .meta span b{color:var(--cyan);font-weight:500}
+
+  /* Hero ----------------------------------------------------------- */
+  .panel{ position:relative; z-index:10; }
+  section.hero{
+    height:100vh; display:flex; align-items:center; padding:0 8vw;
+  }
+  .hero-grid{
+    display:grid; grid-template-columns: 1.1fr .9fr; gap:64px; width:100%;
+    align-items:end;
+  }
+  .eyebrow{
+    font-family:"JetBrains Mono",monospace; font-size:11px; letter-spacing:0.32em; color:var(--cyan);
+    text-transform:uppercase; display:flex; gap:14px; align-items:center;
+  }
+  .eyebrow::before{content:""; width:28px; height:1px; background:var(--cyan)}
+  h1.display{
+    font-family:"Fraunces", serif; font-weight:300; font-size: clamp(64px, 9.5vw, 168px);
+    line-height:.92; letter-spacing:-0.02em; margin-top:22px; color:var(--ink);
+  }
+  h1.display em{ font-style:italic; color:var(--cyan); font-weight:300 }
+  .hero-side{
+    border-left:1px solid var(--line); padding-left:28px; max-width:420px;
+    font-family:"JetBrains Mono",monospace; font-size:12px; line-height:1.7; color:var(--ink-dim);
+  }
+  .hero-side p + p{ margin-top:14px; }
+  .hero-cta{
+    display:inline-flex; gap:10px; align-items:center; margin-top:22px;
+    font-family:"JetBrains Mono",monospace; font-size:11px; letter-spacing:0.24em; text-transform:uppercase;
+    color:var(--cyan); border-bottom:1px solid var(--cyan); padding-bottom:6px;
+  }
+  .hero-cta .arrow{display:inline-block;animation:bob 1.6s ease-in-out infinite}
+  @keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(4px)}}
+
+  /* Stop sections (5) ---------------------------------------------- */
+  section.stop{
+    min-height:100vh; padding:0 6vw; display:flex; align-items:center;
+    position:relative;
+  }
+  section.stop[data-side="left"]{ justify-content:flex-start }
+  section.stop[data-side="right"]{ justify-content:flex-end }
+
+  .hud{
+    width:min(440px, 38vw);
+    pointer-events:auto;
+    position:relative;
+  }
+  .hud-card{
+    position:relative;
+    padding:28px 28px 26px;
+    background: linear-gradient(180deg, rgba(7,11,21,.72), rgba(7,11,21,.55));
+    border:1px solid var(--line);
+    backdrop-filter: blur(10px) saturate(120%);
+    -webkit-backdrop-filter: blur(10px) saturate(120%);
+    box-shadow: 0 30px 80px rgba(0,0,0,.4), inset 0 0 0 1px rgba(255,255,255,.02);
+  }
+  /* corner brackets */
+  .hud-card::before, .hud-card::after,
+  .hud-card > .br-tl, .hud-card > .br-tr, .hud-card > .br-bl, .hud-card > .br-br{
+    content:""; position:absolute; width:14px; height:14px; pointer-events:none;
+  }
+  .hud-card > .br-tl{ top:-1px; left:-1px; border-top:1px solid var(--cyan); border-left:1px solid var(--cyan)}
+  .hud-card > .br-tr{ top:-1px; right:-1px; border-top:1px solid var(--cyan); border-right:1px solid var(--cyan)}
+  .hud-card > .br-bl{ bottom:-1px; left:-1px; border-bottom:1px solid var(--cyan); border-left:1px solid var(--cyan)}
+  .hud-card > .br-br{ bottom:-1px; right:-1px; border-bottom:1px solid var(--cyan); border-right:1px solid var(--cyan)}
+
+  .hud-head{
+    display:flex; justify-content:space-between; align-items:center;
+    font-family:"JetBrains Mono",monospace; font-size:10.5px; letter-spacing:0.22em; color:var(--ink-mute);
+    text-transform:uppercase; padding-bottom:14px; border-bottom:1px dashed var(--line);
+  }
+  .hud-head .live{color:var(--cyan); display:flex;gap:8px;align-items:center}
+  .hud-head .live::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--cyan);box-shadow:0 0 8px var(--cyan);animation:blink 1.4s infinite}
+  @keyframes blink{0%,100%{opacity:1}50%{opacity:.3}}
+
+  .hud-latin{
+    font-family:"JetBrains Mono",monospace; font-size:10.5px; letter-spacing:.18em; color:var(--ink-mute);
+    margin-top:18px; text-transform:uppercase;
+  }
+  .hud-name{
+    font-family:"Fraunces", serif; font-weight:300; font-size:44px; line-height:1.02; letter-spacing:-0.01em;
+    color:var(--ink); margin-top:6px;
+  }
+  .hud-name em{font-style:italic; color:var(--cyan)}
+  .hud-row{
+    display:grid; grid-template-columns: 90px 1fr; gap:14px; padding:14px 0; border-top:1px solid var(--line-soft);
+    font-family:"JetBrains Mono",monospace; font-size:12px; line-height:1.55;
+  }
+  .hud-row .k{ color:var(--ink-mute); letter-spacing:.18em; text-transform:uppercase; font-size:10.5px; padding-top:2px }
+  .hud-row .v{ color:var(--ink-dim) }
+  .hud-row .v b{ color:var(--ink); font-weight:500 }
+  .hud-rows{ margin-top:18px }
+
+  .hud-foot{
+    margin-top:18px; padding-top:14px; border-top:1px dashed var(--line);
+    display:flex; justify-content:space-between;
+    font-family:"JetBrains Mono",monospace; font-size:10px; letter-spacing:0.2em; color:var(--ink-mute); text-transform:uppercase;
+  }
+  .hud-foot b{color:var(--cyan); font-weight:500}
+
+  /* index number floating beside HUD */
+  .hud-index{
+    position:absolute; top:-8px;
+    font-family:"Fraunces",serif; font-weight:200; font-size:170px; line-height:.8; color:transparent;
+    -webkit-text-stroke:1px rgba(125,211,252,.18);
+    pointer-events:none; user-select:none;
+  }
+  section.stop[data-side="right"] .hud-index{ left:-160px }
+  section.stop[data-side="left"]  .hud-index{ right:-160px }
+
+  /* connector line */
+  .hud-line{
+    position:absolute; top:50%; height:1px; background:linear-gradient(90deg, transparent, var(--cyan));
+    width:18vw; pointer-events:none;
+  }
+  section.stop[data-side="right"] .hud-line{ right:100%; transform:translateX(8px) }
+  section.stop[data-side="left"]  .hud-line{ left:100%;  transform:translateX(-8px) rotate(180deg); transform-origin: left center; }
+  .hud-line::after{
+    content:""; position:absolute; right:0; top:-3px; width:7px; height:7px; border-radius:50%; background:var(--cyan); box-shadow:0 0 10px var(--cyan);
+  }
+  section.stop[data-side="left"] .hud-line::after{ right:auto; left:0 }
+
+  /* visibility: HUD hidden by default, JS toggles */
+  .hud{ opacity:0; transform:translateY(20px); transition: opacity .6s ease, transform .6s ease; filter:blur(6px); }
+  .hud.in{ opacity:1; transform:translateY(0); filter:blur(0); }
+
+  /* per-section HUD style variants */
+  .hud[data-style="terminal"] .hud-card{ background:rgba(5,7,13,.85); border-color:rgba(125,211,252,.35) }
+  .hud[data-style="terminal"] .hud-name{ font-family:"JetBrains Mono",monospace; font-weight:500; font-size:28px; letter-spacing:-0.01em; text-transform:uppercase }
+  .hud[data-style="terminal"] .hud-name em{ font-family:"JetBrains Mono",monospace; font-style:normal }
+  .hud[data-style="terminal"] .hud-card::after{
+    content:"_"; position:absolute; right:24px; bottom:18px; color:var(--cyan); animation:blink 1s infinite; font-family:"JetBrains Mono",monospace;
+  }
+
+  .hud[data-style="glass"] .hud-card{ background:rgba(125,211,252,0.04); border-color:rgba(125,211,252,.2) }
+  .hud[data-style="glass"] .hud-card > .br-tl,
+  .hud[data-style="glass"] .hud-card > .br-tr,
+  .hud[data-style="glass"] .hud-card > .br-bl,
+  .hud[data-style="glass"] .hud-card > .br-br{ display:none }
+  .hud[data-style="glass"] .hud-name{ font-weight:200 }
+
+  .hud[data-style="bracket"] .hud-card{ border-style:solid; border-width:1px }
+
+  .hud[data-style="diagram"] .hud-card{ background:rgba(7,11,21,.5) }
+  .hud[data-style="diagram"]::before{
+    content:""; position:absolute; inset:-8px; border:1px solid var(--line-soft); pointer-events:none;
+  }
+
+  /* outro / credits ------------------------------------------------ */
+  section.outro{
+    min-height:100vh; padding: 8vh 8vw 6vh; display:flex; flex-direction:column; justify-content:center;
+    position:relative; z-index:10;
+  }
+  .outro-title{
+    font-family:"Fraunces", serif; font-weight:300; font-size: clamp(48px, 7vw, 120px); line-height:.95;
+    letter-spacing:-0.02em; max-width:18ch;
+  }
+  .outro-title em{ color:var(--cyan); font-style:italic }
+  .credits{
+    margin-top:80px; display:grid; grid-template-columns: repeat(4, 1fr); gap:32px;
+    border-top:1px solid var(--line); padding-top:28px;
+    font-family:"JetBrains Mono",monospace; font-size:11px; line-height:1.7; color:var(--ink-dim);
+  }
+  .credits h4{ font-size:10px; letter-spacing:.24em; color:var(--ink-mute); text-transform:uppercase; margin-bottom:10px; font-weight:500 }
+  .credits a{ color:var(--cyan); text-decoration:none; border-bottom:1px solid transparent }
+  .credits a:hover{ border-color:var(--cyan) }
+  .credits .full{ grid-column: span 4; color:var(--ink-mute); font-size:10.5px; padding-top:24px; border-top:1px dashed var(--line); margin-top:12px }
+
+  /* progress rail (right side) ------------------------------------- */
+  .rail{
+    position:fixed; right:32px; top:50%; transform:translateY(-50%); z-index:25;
+    display:flex; flex-direction:column; gap:18px; align-items:flex-end;
+    font-family:"JetBrains Mono",monospace; font-size:10px; letter-spacing:.18em; color:var(--ink-mute);
+    text-transform:uppercase;
+  }
+  .rail .stop-row{ display:flex; gap:10px; align-items:center; cursor:pointer; opacity:.55; transition: opacity .3s }
+  .rail .stop-row:hover, .rail .stop-row.active{ opacity:1 }
+  .rail .stop-row.active .tick{ background:var(--cyan); box-shadow:0 0 10px var(--cyan) }
+  .rail .stop-row .tick{ width:18px; height:1px; background:var(--ink-mute); transition: all .3s }
+  .rail .stop-row.active .lbl{ color:var(--cyan) }
+
+  /* bottom telemetry ----------------------------------------------- */
+  .telemetry{
+    position:fixed; left:32px; bottom:24px; z-index:25;
+    display:flex; gap:24px; align-items:center;
+    font-family:"JetBrains Mono",monospace; font-size:10px; letter-spacing:.2em; color:var(--ink-mute); text-transform:uppercase;
+    pointer-events:none;
+  }
+  .telemetry b{ color:var(--cyan); font-weight:500 }
+  .telemetry .bar{ width:120px; height:1px; background:var(--line); position:relative; overflow:hidden }
+  .telemetry .bar::after{ content:""; position:absolute; left:0; top:0; bottom:0; width:var(--p,0%); background:var(--cyan); transition:width .15s linear }
+
+  @media (max-width: 900px){
+    .hero-grid{ grid-template-columns:1fr; gap:32px }
+    .hud{ width:min(92vw, 420px) }
+    section.stop{ justify-content:center !important; padding: 0 4vw }
+    section.stop[data-side="left"] .hud-index, section.stop[data-side="right"] .hud-index{ display:none }
+    .rail, header.chrome .meta{ display:none }
+    .credits{ grid-template-columns: 1fr 1fr }
+    .credits .full{ grid-column: span 2 }
+  }
+</style>
+</head>
+<body>
+
+<div class="bg-grid"></div>
+<div class="bg-noise"></div>
+<div class="vignette"></div>
+
+<!-- 3D canvas (sticky) -->
+<div id="stage"></div>
+<svg id="hilite" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <radialGradient id="hg" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#7dd3fc" stop-opacity="0.55"/>
+      <stop offset="55%" stop-color="#38bdf8" stop-opacity="0.25"/>
+      <stop offset="100%" stop-color="#0ea5e9" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="hb" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="4"/>
+    </filter>
+  </defs>
+  <ellipse id="hiblob" cx="-9999" cy="-9999" rx="0" ry="0" fill="url(#hg)" filter="url(#hb)"/>
+  <ellipse id="hiring" cx="-9999" cy="-9999" rx="0" ry="0" fill="none" stroke="#7dd3fc" stroke-width="1" stroke-dasharray="3 4" opacity="0"/>
+</svg>
+<div class="stage-loading" id="loading">
+  <div>LOADING ANATOMY MODEL · <span id="loadpct">0%</span></div>
+  <div class="pulse"></div>
+</div>
+
+<!-- Top chrome -->
+<header class="chrome">
+  <div class="brand">
+    <span class="dot"></span>
+    <span>VITRUVIA · 01</span>
+  </div>
+  <div class="meta">
+    <span>SUBJECT <b id="subj">M-001</b></span>
+    <span>SCAN <b id="scan">0.000</b></span>
+    <span>UTC <b id="utc">--:--:--</b></span>
+  </div>
+</header>
+
+<!-- Right rail / progress -->
+<nav class="rail" id="rail"></nav>
+
+<!-- Bottom telemetry -->
+<div class="telemetry">
+  <span>SCROLL <b id="scrollPct">000%</b></span>
+  <div class="bar" id="bar"></div>
+  <span>CAM <b id="camY">0.00m</b></span>
+  <span>ROT <b id="rot">0°</b></span>
+</div>
+
+<!-- HERO -->
+<section class="hero panel">
+  <div class="hero-grid">
+    <div>
+      <div class="eyebrow">Atlas / Vol. 01 · Apparato Muscolare</div>
+      <h1 class="display">Il corpo,<br>letto come un<br><em>manoscritto.</em></h1>
+    </div>
+    <aside class="hero-side">
+      <p>// 01 / Cinque stop. Cinque muscoli. Una discesa cinematica dalla calotta cranica al tarso.</p>
+      <p>// 02 / Modello tridimensionale referenziato; sezione olografica generata in tempo reale.</p>
+      <p>// 03 / Scorri verso il basso per iniziare la sequenza.</p>
+      <a class="hero-cta" href="#stop-1">Inizia la discesa <span class="arrow">↓</span></a>
+    </aside>
+  </div>
+</section>
+
+<!-- 5 STOPS -->
+<section class="stop panel" id="stop-1" data-side="right" data-stop="0">
+  <div class="hud" data-style="bracket">
+    <div class="hud-line"></div>
+    <span class="hud-index">01</span>
+    <div class="hud-card">
+      <span class="br-tl"></span><span class="br-tr"></span><span class="br-bl"></span><span class="br-br"></span>
+      <div class="hud-head">
+        <span>// muscle.id 01</span>
+        <span class="live">LIVE SCAN</span>
+      </div>
+      <div class="hud-latin" data-scramble>Musculus deltoideus</div>
+      <h2 class="hud-name" data-scramble>Deltoide</h2>
+      <div class="hud-rows">
+        <div class="hud-row"><div class="k">Funzione</div><div class="v" data-scramble><b>Abduzione</b> dell’arto superiore oltre i 15°; assiste flessione anteriore e estensione posteriore.</div></div>
+        <div class="hud-row"><div class="k">Origine</div><div class="v" data-scramble>Clavicola laterale, acromion, spina della scapola.</div></div>
+        <div class="hud-row"><div class="k">Inserzione</div><div class="v" data-scramble>Tuberosità deltoidea dell’omero.</div></div>
+      </div>
+      <div class="hud-foot">
+        <span>FIBRE <b>Type II</b></span>
+        <span>INNERV. <b>N. ascellare</b></span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="stop panel" id="stop-2" data-side="left" data-stop="1">
+  <div class="hud" data-style="glass">
+    <div class="hud-line"></div>
+    <span class="hud-index">02</span>
+    <div class="hud-card">
+      <span class="br-tl"></span><span class="br-tr"></span><span class="br-bl"></span><span class="br-br"></span>
+      <div class="hud-head">
+        <span>// muscle.id 02</span>
+        <span class="live">LIVE SCAN</span>
+      </div>
+      <div class="hud-latin" data-scramble>Musculus pectoralis major</div>
+      <h2 class="hud-name" data-scramble>Pettorale <em>maggiore</em></h2>
+      <div class="hud-rows">
+        <div class="hud-row"><div class="k">Funzione</div><div class="v" data-scramble><b>Adduzione</b> e rotazione mediale dell’omero; essenziale nella spinta orizzontale.</div></div>
+        <div class="hud-row"><div class="k">Origine</div><div class="v" data-scramble>Clavicola, sterno, cartilagini costali I–VI.</div></div>
+        <div class="hud-row"><div class="k">Inserzione</div><div class="v" data-scramble>Cresta del tubercolo maggiore dell’omero.</div></div>
+      </div>
+      <div class="hud-foot">
+        <span>VOL. <b>~ 290 cm³</b></span>
+        <span>INNERV. <b>NN. pettorali</b></span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="stop panel" id="stop-3" data-side="right" data-stop="2">
+  <div class="hud" data-style="terminal">
+    <div class="hud-line"></div>
+    <span class="hud-index">03</span>
+    <div class="hud-card">
+      <span class="br-tl"></span><span class="br-tr"></span><span class="br-bl"></span><span class="br-br"></span>
+      <div class="hud-head">
+        <span>// muscle.id 03</span>
+        <span class="live">LIVE SCAN</span>
+      </div>
+      <div class="hud-latin" data-scramble>$ probe --target=biceps_brachii</div>
+      <h2 class="hud-name" data-scramble>BICIPITE <em>BRACHIALE</em></h2>
+      <div class="hud-rows">
+        <div class="hud-row"><div class="k">&gt; func</div><div class="v" data-scramble><b>Flessione</b> del gomito e supinazione dell’avambraccio.</div></div>
+        <div class="hud-row"><div class="k">&gt; orig</div><div class="v" data-scramble>Capo lungo: tubercolo sopraglenoideo. Capo breve: processo coracoideo.</div></div>
+        <div class="hud-row"><div class="k">&gt; ins</div><div class="v" data-scramble>Tuberosità del radio · aponeurosi bicipitale.</div></div>
+      </div>
+      <div class="hud-foot">
+        <span>STATUS <b>OK</b></span>
+        <span>INNERV. <b>N. muscolocutaneo</b></span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="stop panel" id="stop-4" data-side="left" data-stop="3">
+  <div class="hud" data-style="diagram">
+    <div class="hud-line"></div>
+    <span class="hud-index">04</span>
+    <div class="hud-card">
+      <span class="br-tl"></span><span class="br-tr"></span><span class="br-bl"></span><span class="br-br"></span>
+      <div class="hud-head">
+        <span>// muscle.id 04</span>
+        <span class="live">LIVE SCAN</span>
+      </div>
+      <div class="hud-latin" data-scramble>Musculus rectus abdominis</div>
+      <h2 class="hud-name" data-scramble>Retto <em>addominale</em></h2>
+      <div class="hud-rows">
+        <div class="hud-row"><div class="k">Funzione</div><div class="v" data-scramble><b>Flessione</b> del tronco; stabilizza il bacino e comprime i visceri.</div></div>
+        <div class="hud-row"><div class="k">Origine</div><div class="v" data-scramble>Cresta pubica e sinfisi.</div></div>
+        <div class="hud-row"><div class="k">Inserzione</div><div class="v" data-scramble>Cartilagini costali V–VII · processo xifoideo.</div></div>
+      </div>
+      <div class="hud-foot">
+        <span>SEGM. <b>4–6</b></span>
+        <span>INNERV. <b>NN. intercostali T7–T12</b></span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="stop panel" id="stop-5" data-side="right" data-stop="4">
+  <div class="hud" data-style="bracket">
+    <div class="hud-line"></div>
+    <span class="hud-index">05</span>
+    <div class="hud-card">
+      <span class="br-tl"></span><span class="br-tr"></span><span class="br-bl"></span><span class="br-br"></span>
+      <div class="hud-head">
+        <span>// muscle.id 05</span>
+        <span class="live">LIVE SCAN</span>
+      </div>
+      <div class="hud-latin" data-scramble>Musculus quadriceps femoris</div>
+      <h2 class="hud-name" data-scramble>Quadricipite <em>femorale</em></h2>
+      <div class="hud-rows">
+        <div class="hud-row"><div class="k">Funzione</div><div class="v" data-scramble><b>Estensione</b> del ginocchio; il retto del femore concorre alla flessione dell’anca.</div></div>
+        <div class="hud-row"><div class="k">Capi</div><div class="v" data-scramble>Retto femorale · vasto laterale · vasto mediale · vasto intermedio.</div></div>
+        <div class="hud-row"><div class="k">Inserzione</div><div class="v" data-scramble>Tuberosità tibiale via tendine rotuleo.</div></div>
+      </div>
+      <div class="hud-foot">
+        <span>VOL. <b>~ 1.9 dm³</b></span>
+        <span>INNERV. <b>N. femorale</b></span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- OUTRO / CREDITS -->
+<section class="outro panel" id="outro">
+  <div class="eyebrow">// end of sequence</div>
+  <h2 class="outro-title">Cinque stop. <em>Una</em> macchina<br>di carne e geometria.</h2>
+
+  <div class="credits">
+    <div>
+      <h4>Asset 3D</h4>
+      <p>“Human-anatomy.glb”<br>by <b style="color:var(--ink)">flixtlix</b></p>
+      <p style="margin-top:8px"><a href="https://skfb.ly/pCHD6" target="_blank" rel="noopener">skfb.ly/pCHD6 ↗</a></p>
+    </div>
+    <div>
+      <h4>Licenza</h4>
+      <p>CC BY 4.0</p>
+      <p style="margin-top:8px"><a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">creativecommons.org ↗</a></p>
+    </div>
+    <div>
+      <h4>Modifiche</h4>
+      <p>Modified for interactive web experience and muscle highlighting.</p>
+    </div>
+    <div>
+      <h4>Stack</h4>
+      <p>Three.js · GLTFLoader<br>Vanilla scroll-driven<br>Space Grotesk · Fraunces · JetBrains Mono</p>
+    </div>
+    <div class="full">
+      © VITRUVIA STUDIO 2026 · This page is an editorial showcase. The 3D model belongs to its original author and is used under CC BY 4.0. Source: https://skfb.ly/pCHD6 — License: https://creativecommons.org/licenses/by/4.0/ — Modified for interactive web experience and muscle highlighting.
+    </div>
+  </div>
+</section>
+
+<!-- Three.js + GLTFLoader as ES module via importmap -->
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+// ---------- Stops config ----------------------------------------------------
+// anchor = local 3D position on the model (relative to model height H, model is centered at x=0, feet at y=0)
+// shape  = ellipse half-extents in world units {rx, ry} for the highlight blob
+const STOPS = [
+  { name:"Deltoide",            id:"stop-1", focusY: 0.83, rotY: -0.35,
+    anchor:{ x: 0.42, y: 0.85, z: 0.05 }, shape:{ rx: 0.22, ry: 0.22 },
+    names:["deltoid","deltoide","spalla","shoulder"] },
+  { name:"Pettorale maggiore",  id:"stop-2", focusY: 0.72, rotY:  0.10,
+    anchor:{ x: 0.0,  y: 0.74, z: 0.20 }, shape:{ rx: 0.55, ry: 0.28 },
+    names:["pectoral","pettoral","chest","pecs","torso"] },
+  { name:"Bicipite brachiale",  id:"stop-3", focusY: 0.60, rotY: -0.55,
+    anchor:{ x: 0.50, y: 0.62, z: 0.10 }, shape:{ rx: 0.18, ry: 0.32 },
+    names:["bicep","biceps","arm","upperarm","upper_arm"] },
+  { name:"Retto addominale",    id:"stop-4", focusY: 0.46, rotY:  0.15,
+    anchor:{ x: 0.0,  y: 0.50, z: 0.20 }, shape:{ rx: 0.28, ry: 0.42 },
+    names:["abdomin","rectus","abs","stomach","belly","abdomen"] },
+  { name:"Quadricipite femorale", id:"stop-5", focusY: 0.22, rotY: -0.10,
+    anchor:{ x: 0.18, y: 0.30, z: 0.18 }, shape:{ rx: 0.30, ry: 0.55 },
+    names:["quadricep","quadriceps","quad","thigh","femur","leg","upperleg"] },
+];
+
+// Build right rail
+const rail = document.getElementById('rail');
+STOPS.forEach((s,i)=>{
+  const r = document.createElement('a');
+  r.href = '#'+s.id; r.className = 'stop-row'; r.dataset.idx = i;
+  r.innerHTML = `<span class="lbl">0${i+1} · ${s.name}</span><span class="tick"></span>`;
+  rail.appendChild(r);
+});
+
+// ---------- Three.js scene --------------------------------------------------
+const stageEl = document.getElementById('stage');
+const renderer = new THREE.WebGLRenderer({ antialias:true, alpha:true, powerPreference:"high-performance" });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+stageEl.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.fog = new THREE.FogExp2(0x05070d, 0.045);
+
+const camera = new THREE.PerspectiveCamera(22, window.innerWidth/window.innerHeight, 0.1, 100);
+camera.position.set(0, 1.0, 5.2);
+
+// Cinematic cool lighting
+const hemi = new THREE.HemisphereLight(0x4a7fb0, 0x0a0f1c, 0.55);
+scene.add(hemi);
+
+const keyLight = new THREE.DirectionalLight(0xbfe4ff, 1.4);
+keyLight.position.set(3, 4, 4);
+scene.add(keyLight);
+
+const rimLight = new THREE.DirectionalLight(0x38bdf8, 1.0);
+rimLight.position.set(-3, 2, -3);
+scene.add(rimLight);
+
+const fillLight = new THREE.PointLight(0x67e8f9, 0.8, 12);
+fillLight.position.set(-2.5, 1.5, 2.5);
+scene.add(fillLight);
+
+const spot = new THREE.SpotLight(0xffffff, 0.4, 14, Math.PI/5, 0.6, 1.5);
+spot.position.set(0, 6, 3);
+spot.target.position.set(0, 1, 0);
+scene.add(spot); scene.add(spot.target);
+
+// floor halo
+const haloGeo = new THREE.CircleGeometry(2.6, 64);
+const haloMat = new THREE.MeshBasicMaterial({
+  color: 0x7dd3fc, transparent:true, opacity:0.06, side:THREE.DoubleSide
+});
+const halo = new THREE.Mesh(haloGeo, haloMat);
+halo.rotation.x = -Math.PI/2; halo.position.y = -0.02;
+scene.add(halo);
+
+// Holder for the model
+const root = new THREE.Group();
+scene.add(root);
+
+// 3D anchor objects: invisible Object3D parented to the model, used to project muscle positions to screen space.
+const ANCHORS = STOPS.map(()=> new THREE.Object3D());
+ANCHORS.forEach(a => root.add(a));
+
+// Loader
+const loadingEl = document.getElementById('loading');
+const loadpct = document.getElementById('loadpct');
+const loader = new GLTFLoader();
+
+let MODEL = null;
+let MESHES = [];
+let MODEL_BBOX = new THREE.Box3();
+let MODEL_HEIGHT = 1.8;
+let MODEL_CENTER = new THREE.Vector3();
+let HAS_MODEL = false;
+
+loader.load('assets/human-anatomy.glb',
+  (gltf) => {
+    MODEL = gltf.scene;
+    MODEL.traverse(o => {
+      if (o.isMesh) {
+        MESHES.push(o);
+        // store original material
+        o.userData.origMat = o.material;
+        // make sure material reacts to lighting nicely
+        if (o.material && 'metalness' in o.material) {
+          o.material = o.material.clone();
+          o.material.metalness = 0.15;
+          o.material.roughness = 0.85;
+          o.userData.baseMat = o.material;
+          o.userData.baseEmissive = o.material.emissive ? o.material.emissive.clone() : new THREE.Color(0x000000);
+          o.userData.baseEmissiveIntensity = o.material.emissiveIntensity ?? 1;
+        }
+      }
+    });
+    // normalize size — fit to ~3.0 units tall, centered on origin (feet at y≈0)
+    MODEL_BBOX.setFromObject(MODEL);
+    const size = new THREE.Vector3(); MODEL_BBOX.getSize(size);
+    const center = new THREE.Vector3(); MODEL_BBOX.getCenter(center);
+    const targetHeight = 4.6;
+    const scale = targetHeight / size.y;
+    MODEL.scale.setScalar(scale);
+
+    // recompute center after scale
+    MODEL_BBOX.setFromObject(MODEL);
+    MODEL_BBOX.getCenter(MODEL_CENTER);
+    MODEL_BBOX.getSize(size);
+    MODEL_HEIGHT = size.y;
+    // place feet at y≈0
+    MODEL.position.y -= MODEL_BBOX.min.y;
+    MODEL.position.x -= MODEL_CENTER.x;
+    MODEL.position.z -= MODEL_CENTER.z;
+
+    root.add(MODEL);
+    HAS_MODEL = true;
+
+    // Position anchors in model-local space using each stop's anchor (normalized * MODEL_HEIGHT)
+    STOPS.forEach((s,i) => {
+      const a = ANCHORS[i];
+      a.position.set(
+        s.anchor.x * MODEL_HEIGHT,
+        s.anchor.y * MODEL_HEIGHT,
+        s.anchor.z * MODEL_HEIGHT
+      );
+    });
+
+    // assign each stop to candidate meshes (by name match) — we’ll resolve at runtime
+    STOPS.forEach(s => {
+      s.matchedMeshes = MESHES.filter(m => {
+        const n = (m.name||'').toLowerCase();
+        return s.names.some(k => n.includes(k));
+      });
+    });
+
+    loadingEl.style.opacity = 0;
+    setTimeout(()=> loadingEl.style.display='none', 800);
+  },
+  (xhr) => {
+    if (xhr.total) loadpct.textContent = Math.round(xhr.loaded/xhr.total*100)+'%';
+  },
+  (err) => {
+    console.warn('GLB load error', err);
+    // fallback: a stylized capsule "mannequin"
+    const body = new THREE.Group();
+    const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.45, 0.9, 8, 16),
+      new THREE.MeshStandardMaterial({color:0x9aa6b8, metalness:0.2, roughness:0.6}));
+    torso.position.y = 1.6; body.add(torso);
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.22, 24,24),
+      new THREE.MeshStandardMaterial({color:0x9aa6b8, metalness:0.2, roughness:0.6}));
+    head.position.y = 2.45; body.add(head);
+    const armL = new THREE.Mesh(new THREE.CapsuleGeometry(0.13, 0.9, 6, 12),
+      new THREE.MeshStandardMaterial({color:0x9aa6b8, metalness:0.2, roughness:0.6}));
+    armL.position.set(-0.55, 1.7, 0); body.add(armL);
+    const armR = armL.clone(); armR.position.x = 0.55; body.add(armR);
+    const legL = new THREE.Mesh(new THREE.CapsuleGeometry(0.16, 1.0, 6, 12),
+      new THREE.MeshStandardMaterial({color:0x9aa6b8, metalness:0.2, roughness:0.6}));
+    legL.position.set(-0.2, 0.5, 0); body.add(legL);
+    const legR = legL.clone(); legR.position.x = 0.2; body.add(legR);
+    body.traverse(o => { if (o.isMesh){ MESHES.push(o); o.userData.baseMat = o.material; }});
+    root.add(body);
+    MODEL = body; HAS_MODEL = true;
+    MODEL_HEIGHT = 2.7;
+    loadingEl.innerHTML = '<div style="color:var(--warn)">⚠ Modello GLB non caricato — fallback attivo</div>';
+    setTimeout(()=> loadingEl.style.opacity = 0, 1200);
+    setTimeout(()=> loadingEl.style.display='none', 2000);
+  }
+);
+
+// ---------- Resize ----------------------------------------------------------
+function onResize(){
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  camera.aspect = window.innerWidth/window.innerHeight;
+  camera.updateProjectionMatrix();
+}
+window.addEventListener('resize', onResize);
+
+// ---------- Scroll → camera+rotation ---------------------------------------
+const scrollPctEl = document.getElementById('scrollPct');
+const camYEl = document.getElementById('camY');
+const rotEl = document.getElementById('rot');
+const barEl = document.getElementById('bar');
+const subjEl = document.getElementById('subj');
+const scanEl = document.getElementById('scan');
+const utcEl = document.getElementById('utc');
+
+let scrollT = 0;       // smoothed 0..1
+let scrollTargetT = 0;
+let activeStop = -1;
+
+function computeScrollT(){
+  const max = document.body.scrollHeight - window.innerHeight;
+  return Math.max(0, Math.min(1, window.scrollY / Math.max(1, max)));
+}
+
+function nearestStop(t){
+  // hero takes 0..1/(N+2), outro the last segment. Stops fill the middle.
+  // total sections = 1 hero + 5 stops + 1 outro = 7; each ~ 1/7 of scroll
+  const N = STOPS.length;
+  const segs = 1 + N + 1;
+  const heroEnd = 1/segs;
+  const outroStart = 1 - 1/segs;
+  if (t < heroEnd) return -1;
+  if (t > outroStart) return -2;
+  const localT = (t - heroEnd) / (outroStart - heroEnd); // 0..1 across stops
+  const idxFloat = localT * N;
+  const idx = Math.min(N-1, Math.floor(idxFloat));
+  // proximity to center of stop
+  const center = (idx + 0.5)/N;
+  const proximity = 1 - Math.min(1, Math.abs(localT - center) * N * 1.4);
+  return { idx, proximity:Math.max(0, proximity) };
+}
+
+window.addEventListener('scroll', () => {
+  scrollTargetT = computeScrollT();
+}, {passive:true});
+
+// HUD scramble logic
+const SCRAMBLE_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789#$%&*+=<>/?";
+function scrambleEl(el){
+  if (el.dataset.scrambled) return;
+  el.dataset.scrambled = "1";
+  const final = el.dataset.target || el.innerHTML;
+  el.dataset.target = final;
+  // find text nodes inside (we’ll only scramble visible chars; preserve tags)
+  const targetText = el.textContent;
+  let iter = 0;
+  const totalIters = 14;
+  const interval = setInterval(()=>{
+    iter++;
+    let out = "";
+    for (let i=0;i<targetText.length;i++){
+      const ch = targetText[i];
+      if (ch === ' ' || ch === '\n') { out += ch; continue; }
+      const reveal = i / targetText.length < iter/totalIters;
+      out += reveal ? ch : SCRAMBLE_CHARS[Math.floor(Math.random()*SCRAMBLE_CHARS.length)];
+    }
+    el.textContent = out;
+    if (iter >= totalIters){
+      clearInterval(interval);
+      el.innerHTML = final; // restore HTML (italics etc)
+    }
+  }, 28);
+}
+function resetScramble(el){
+  el.dataset.scrambled = "";
+  if (el.dataset.target) el.innerHTML = el.dataset.target;
+}
+
+// HUD show/hide via IntersectionObserver
+const huds = [...document.querySelectorAll('section.stop')].map(sec => ({
+  sec, hud: sec.querySelector('.hud'),
+  scrambles: [...sec.querySelectorAll('[data-scramble]')]
+}));
+
+const io = new IntersectionObserver((entries) => {
+  entries.forEach(e => {
+    const item = huds.find(h => h.sec === e.target);
+    if (!item) return;
+    if (e.isIntersecting && e.intersectionRatio > 0.45){
+      item.hud.classList.add('in');
+      // trigger scramble (staggered)
+      item.scrambles.forEach((el,i)=>{
+        setTimeout(()=>scrambleEl(el), 120 + i*90);
+      });
+    } else if (!e.isIntersecting){
+      item.hud.classList.remove('in');
+      item.scrambles.forEach(el=>resetScramble(el));
+    }
+  });
+}, { threshold:[0, 0.45, 0.7] });
+
+huds.forEach(h => io.observe(h.sec));
+
+// ---------- Highlight muscles ----------------------------------------------
+const HILITE = new THREE.Color(0x7dd3fc);
+const DARKEN = new THREE.Color(0x0a1220);
+function applyHighlight(stopIdx, intensity /* 0..1 */){
+  if (!HAS_MODEL) return;
+  // For every mesh, decide if it's "active" or not, and lerp emissive accordingly.
+  const active = stopIdx >= 0 ? (STOPS[stopIdx].matchedMeshes || []) : [];
+  const activeSet = new Set(active);
+  MESHES.forEach(m => {
+    const mat = m.material;
+    if (!mat || !('emissive' in mat)) return;
+    const baseE = m.userData.baseEmissive || new THREE.Color(0x000000);
+    const baseI = m.userData.baseEmissiveIntensity ?? 1;
+    if (stopIdx < 0 || active.length === 0){
+      // global ambient — neutral
+      mat.emissive.copy(baseE);
+      mat.emissiveIntensity = baseI;
+    } else if (activeSet.has(m)){
+      mat.emissive.copy(HILITE);
+      mat.emissiveIntensity = baseI + 1.2 * intensity;
+    } else {
+      // dim non-active
+      mat.emissive.copy(baseE);
+      mat.emissiveIntensity = baseI * (1 - 0.4 * intensity);
+    }
+  });
+  // halo color shifts subtly
+  haloMat.opacity = 0.04 + 0.06 * intensity;
+}
+
+// ---- 2D highlight overlay --------------------------------------------------
+const hiBlob = document.getElementById('hiblob');
+const hiRing = document.getElementById('hiring');
+const _v = new THREE.Vector3();
+function updateHilite(stopIdx, intensity){
+  if (!HAS_MODEL || stopIdx < 0){
+    hiBlob.setAttribute('rx', 0); hiBlob.setAttribute('ry', 0);
+    hiRing.setAttribute('opacity', 0);
+    return;
+  }
+  const s = STOPS[stopIdx];
+  const a = ANCHORS[stopIdx];
+  if (!a) return;
+  a.getWorldPosition(_v);
+  const worldPos = _v.clone();
+  _v.project(camera);
+  const sx = (_v.x * 0.5 + 0.5) * window.innerWidth;
+  const sy = (-_v.y * 0.5 + 0.5) * window.innerHeight;
+
+  // Front-facing test: anchor's local +Z is the front of the body.
+  // When the model rotates, that vector rotates with it. If it's pointing AWAY from the camera,
+  // the muscle is on the far side, fade it out.
+  const localFront = new THREE.Vector3(0,0,1).applyQuaternion(root.quaternion);
+  const toCam = camera.position.clone().sub(worldPos).normalize();
+  const facing = localFront.dot(toCam); // 1 = directly facing, -1 = behind
+  const frontFactor = Math.max(0, Math.min(1, (facing + 0.1) * 1.3));
+
+  const dist = camera.position.distanceTo(worldPos);
+  const pxPerUnit = (window.innerHeight / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov)/2))) / dist;
+  const rx = s.shape.rx * pxPerUnit;
+  const ry = s.shape.ry * pxPerUnit;
+
+  const op = intensity * frontFactor;
+  hiBlob.setAttribute('cx', sx); hiBlob.setAttribute('cy', sy);
+  hiBlob.setAttribute('rx', rx); hiBlob.setAttribute('ry', ry);
+  hiBlob.setAttribute('opacity', op.toFixed(3));
+
+  hiRing.setAttribute('cx', sx); hiRing.setAttribute('cy', sy);
+  hiRing.setAttribute('rx', rx*1.05); hiRing.setAttribute('ry', ry*1.05);
+  hiRing.setAttribute('opacity', (op*0.7).toFixed(3));
+}
+
+// ---------- Animate camera & rotation --------------------------------------
+let lastT = performance.now();
+function frame(now){
+  const dt = Math.min(0.05, (now - lastT)/1000); lastT = now;
+
+  // smooth scroll
+  scrollT += (scrollTargetT - scrollT) * Math.min(1, dt * 6);
+
+  // Camera path: starts ABOVE the head, descends to BELOW the feet (with padding).
+  // Stops snap to muscle focus heights along the way.
+  const yPosHero = MODEL_HEIGHT * 1.05;   // slightly above the head — padding at top
+  const yPosFeet = -MODEL_HEIGHT * 0.05;  // slightly below the feet — padding at bottom
+
+  // Build keyframes from stops
+  const kfs = [{ t: 0, y: yPosHero, rot: 0, side:0 }];
+  const N = STOPS.length;
+  const segs = 1 + N + 1;
+  STOPS.forEach((s,i)=>{
+    const t = (1 + i + 0.5)/segs;
+    kfs.push({ t, y: s.focusY * MODEL_HEIGHT, rot: s.rotY, side: (i%2===0? 1 : -1) });
+  });
+  kfs.push({ t: 1, y: yPosFeet, rot: 0, side:0 });
+
+  // Find segment for current scrollT and lerp
+  let a = kfs[0], b = kfs[kfs.length-1];
+  for (let i=0;i<kfs.length-1;i++){
+    if (scrollT >= kfs[i].t && scrollT <= kfs[i+1].t){ a = kfs[i]; b = kfs[i+1]; break; }
+  }
+  const span = Math.max(0.0001, b.t - a.t);
+  const localK = (scrollT - a.t)/span;
+  const ease = localK<0.5 ? 2*localK*localK : 1 - Math.pow(-2*localK+2,2)/2;
+  const camTargetY = a.y + (b.y - a.y)*ease;
+  const sideOffset = a.side + (b.side - a.side)*ease;
+  const baseRot = a.rot + (b.rot - a.rot)*ease;
+
+  // continuous slow rotation + per-stop offset
+  const slowRot = scrollT * Math.PI * 1.4;
+
+  if (root){
+    root.rotation.y += (slowRot + baseRot - root.rotation.y) * Math.min(1, dt*3.5);
+  }
+
+  // Camera Y: aim at the focus area; X offsets slightly to "make room" for HUD
+  const camOffsetX = sideOffset * 0.35;
+  // Pull camera further back at hero/outro so the whole body is visible with padding
+  const edgeBoost = Math.max(0, 1 - Math.min(scrollT, 1-scrollT)*4); // 1 at edges, 0 in middle
+  const camDist = 3.0 - 0.5 * Math.sin(scrollT * Math.PI) + edgeBoost * 1.8;
+  camera.position.x += (camOffsetX - camera.position.x) * Math.min(1, dt*3);
+  camera.position.y += ((camTargetY + 0.0) - camera.position.y) * Math.min(1, dt*3);
+  camera.position.z += (camDist - camera.position.z) * Math.min(1, dt*3);
+  camera.lookAt(0, camTargetY, 0);
+
+  // halo follows feet position (always at floor)
+  halo.position.y = -0.005;
+
+  // Determine active stop (if near a stop center)
+  const ns = nearestStop(scrollT);
+  let stopIdx = -1, intensity = 0;
+  if (ns && typeof ns === 'object'){
+    stopIdx = ns.idx;
+    intensity = ns.proximity;
+  }
+  applyHighlight(stopIdx, intensity);
+  updateHilite(stopIdx, intensity);
+
+  // Update rail active state
+  if (stopIdx !== activeStop){
+    activeStop = stopIdx;
+    [...rail.children].forEach((el,i)=> el.classList.toggle('active', i===stopIdx));
+  }
+
+  // Telemetry
+  const pct = Math.round(scrollT*100);
+  scrollPctEl.textContent = String(pct).padStart(3,'0')+'%';
+  barEl.style.setProperty('--p', pct+'%');
+  camYEl.textContent = camera.position.y.toFixed(2)+'m';
+  rotEl.textContent = (Math.round(THREE.MathUtils.radToDeg(root.rotation.y))%360)+'°';
+  scanEl.textContent = (scrollT*9.999).toFixed(3);
+
+  renderer.render(scene, camera);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+// UTC clock
+function tickClock(){
+  const d = new Date();
+  utcEl.textContent = d.toUTCString().split(' ')[4];
+}
+tickClock(); setInterval(tickClock, 1000);
+
+// random subject id
+subjEl.textContent = 'M-' + String(Math.floor(Math.random()*900)+100);
+
+</script>
+</body>
+</html>
