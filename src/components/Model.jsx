@@ -4,53 +4,9 @@ import { useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
 import { STOPS } from '../data/stops.js';
 import { setActiveStop } from '../store.js';
+import MuscleLayer from './MuscleLayer.jsx';
 
-// ── Draco decoder (CDN — no local files needed) ─────────────────────────────
 useGLTF.setDecoderPath('https://www.gstatic.com/draco/versioned/decoders/1.5.6/');
-
-// highlight color: vivid red
-const HIGHLIGHT_COLOR = new THREE.Color(0xff2a1a);
-
-// ── Position-based zone highlight via shader injection ───────────────────────
-// Works regardless of mesh names — highlights any geometry inside a 3D sphere.
-function injectZoneHighlight(material, sharedUniforms) {
-  material.onBeforeCompile = (shader) => {
-    shader.uniforms.uZoneCenter    = sharedUniforms.uZoneCenter;
-    shader.uniforms.uZoneRadius    = sharedUniforms.uZoneRadius;
-    shader.uniforms.uZoneIntensity = sharedUniforms.uZoneIntensity;
-
-    // pass world position to fragment shader
-    shader.vertexShader = shader.vertexShader
-      .replace(
-        '#include <common>',
-        '#include <common>\nvarying vec3 vWorldPos;'
-      )
-      .replace(
-        '#include <begin_vertex>',
-        '#include <begin_vertex>\nvWorldPos = (modelMatrix * vec4(position, 1.0)).xyz;'
-      );
-
-    shader.fragmentShader = shader.fragmentShader
-      .replace(
-        '#include <common>',
-        `#include <common>
-uniform vec3  uZoneCenter;
-uniform float uZoneRadius;
-uniform float uZoneIntensity;
-varying vec3  vWorldPos;`
-      )
-      .replace(
-        '#include <emissivemap_fragment>',
-        `#include <emissivemap_fragment>
-float _dist = length(vWorldPos - uZoneCenter);
-float _zone = 1.0 - smoothstep(uZoneRadius * 0.25, uZoneRadius, _dist);
-totalEmissiveRadiance += vec3(1.0, 0.16, 0.10) * _zone * uZoneIntensity * 2.8;`
-      );
-
-    material.userData.shader = shader;
-  };
-  material.needsUpdate = true;
-}
 
 // ── Segment matching for nearest stop ────────────────────────────────────────
 function nearestStop(t) {
@@ -75,20 +31,12 @@ export default function Model({ url, onLoaded }) {
   const haloRef    = useRef();
   const anchorsRef = useRef([]);
 
-  // Spring state for silky-smooth camera and rotation
   const spring = useRef({
-    camX: 0, camY: 1.0, camZ: 5.2, rotY: 0,
-    scrollT: 0,   // smoothed scroll 0..1
+    camX: 0, camY: 1.0, camZ: 5.2, rotY: 0, scrollT: 0,
   });
 
-  // Shared uniforms written every frame — shared by all mesh materials
-  const zoneUniforms = useMemo(() => ({
-    uZoneCenter:    { value: new THREE.Vector3(0, 2, 0) },
-    uZoneRadius:    { value: 0.5 },
-    uZoneIntensity: { value: 0.0 },
-  }), []);
-
-  // Clone scene, inject shader, record meshes
+  // Clone scene once. Body acts as "context silhouette" — slightly dimmer
+  // so the procedural muscle layer above it pops in red.
   const { object: model, height: MODEL_HEIGHT } = useMemo(() => {
     const m = gltfScene.clone(true);
     const bbox = new THREE.Box3().setFromObject(m);
@@ -111,47 +59,36 @@ export default function Model({ url, onLoaded }) {
 
     m.traverse((o) => {
       if (!o.isMesh) return;
-      if (Array.isArray(o.material)) {
-        o.material = o.material.map((mat) => {
-          const c = mat.clone();
-          c.metalness = 0.12;
-          c.roughness = 0.80;
-          injectZoneHighlight(c, zoneUniforms);
-          return c;
-        });
-      } else if (o.material) {
-        o.material = o.material.clone();
-        o.material.metalness = 0.12;
-        o.material.roughness = 0.80;
-        injectZoneHighlight(o.material, zoneUniforms);
-      }
+      const tweak = (mat) => {
+        const c = mat.clone();
+        c.metalness = 0.15;
+        c.roughness = 0.85;
+        return c;
+      };
+      o.material = Array.isArray(o.material) ? o.material.map(tweak) : tweak(o.material);
     });
 
     return { object: m, height: sz2.y };
-  }, [gltfScene, zoneUniforms]);
+  }, [gltfScene]);
 
-  useEffect(() => {
-    onLoaded?.();
-  }, [model, onLoaded]);
+  useEffect(() => { onLoaded?.(); }, [model, onLoaded]);
 
   useFrame((_state, dt) => {
     if (!rootRef.current) return;
-    const s    = spring.current;
-    const cDt  = Math.min(0.05, dt);
+    const s   = spring.current;
+    const cDt = Math.min(0.05, dt);
 
-    // ── Raw scroll progress (read directly each frame — no store latency)
     const rawT = window.scrollY / Math.max(1, document.body.scrollHeight - window.innerHeight);
-    // Exponential smoothing for scrollT
     s.scrollT += (rawT - s.scrollT) * Math.min(1, cDt * 7);
     const t = s.scrollT;
 
     // ── Camera keyframes ─────────────────────────────────────────────────────
-    const H          = MODEL_HEIGHT;
-    const yPosHero   = H * 1.05;
-    const yPosFeet   = -H * 0.05;
-    const N          = STOPS.length;
-    const segs       = 1 + N + 1;
-    const kfs        = [{ t: 0, y: yPosHero, rot: 0, side: 0 }];
+    const H        = MODEL_HEIGHT;
+    const yPosHero = H * 1.05;
+    const yPosFeet = -H * 0.05;
+    const N        = STOPS.length;
+    const segs     = 1 + N + 1;
+    const kfs      = [{ t: 0, y: yPosHero, rot: 0, side: 0 }];
     STOPS.forEach((stop, i) => {
       kfs.push({ t: (1 + i + 0.5) / segs, y: stop.focusY * H, rot: stop.rotY, side: i % 2 === 0 ? 1 : -1 });
     });
@@ -161,9 +98,9 @@ export default function Model({ url, onLoaded }) {
     for (let i = 0; i < kfs.length - 1; i++) {
       if (t >= kfs[i].t && t <= kfs[i + 1].t) { a = kfs[i]; b = kfs[i + 1]; break; }
     }
-    const span   = Math.max(0.0001, b.t - a.t);
-    const lk     = (t - a.t) / span;
-    const ease   = lk < 0.5 ? 2 * lk * lk : 1 - Math.pow(-2 * lk + 2, 2) / 2;
+    const span       = Math.max(0.0001, b.t - a.t);
+    const lk         = (t - a.t) / span;
+    const ease       = lk < 0.5 ? 2 * lk * lk : 1 - Math.pow(-2 * lk + 2, 2) / 2;
     const tgtCamY    = a.y + (b.y - a.y) * ease;
     const sideOffset = a.side + (b.side - a.side) * ease;
     const baseRot    = a.rot + (b.rot - a.rot) * ease;
@@ -172,8 +109,7 @@ export default function Model({ url, onLoaded }) {
     const tgtCamX    = sideOffset * 0.35;
     const tgtRotY    = t * Math.PI * 1.4 + baseRot;
 
-    // ── Exponential smoothing — zero overshoot, zero bounce ─────────────────
-    // factor = 1 - e^(-k·dt). With k=8 the camera reaches ~98% in ~0.6s.
+    // Exponential smoothing — mathematically cannot overshoot
     const f = 1 - Math.exp(-8 * cDt);
     s.camX += (tgtCamX - s.camX) * f;
     s.camY += (tgtCamY - s.camY) * f;
@@ -184,47 +120,29 @@ export default function Model({ url, onLoaded }) {
     camera.lookAt(0, s.camY, 0);
     rootRef.current.rotation.y = s.rotY;
 
-    // ── Active stop + zone highlight ─────────────────────────────────────────
+    // ── Active stop ──────────────────────────────────────────────────────────
     const ns        = nearestStop(t);
     const stopIdx   = ns.idx >= 0 ? ns.idx : -1;
     const intensity = ns.proximity || 0;
-
     setActiveStop(stopIdx, intensity);
 
-    if (stopIdx >= 0) {
-      const stop   = STOPS[stopIdx];
-      const anchor = anchorsRef.current[stopIdx];
-      if (anchor) {
-        const wp = new THREE.Vector3();
-        anchor.getWorldPosition(wp);
-        zoneUniforms.uZoneCenter.value.copy(wp);
-        // Adaptive radius: wider for large muscles (pectoral, quad), tighter for bicep
-        zoneUniforms.uZoneRadius.value    = Math.max(stop.shape.rx, stop.shape.ry) * MODEL_HEIGHT * 0.65;
-        zoneUniforms.uZoneIntensity.value = intensity;
-      }
-    } else {
-      zoneUniforms.uZoneIntensity.value = 0;
-    }
-
-    // ── Halo opacity ─────────────────────────────────────────────────────────
     if (haloRef.current) {
       haloRef.current.material.opacity = 0.04 + 0.06 * intensity;
     }
 
-    // ── 2D SVG overlay ───────────────────────────────────────────────────────
-    const blob      = document.getElementById('hiblob');
-    const blobcore  = document.getElementById('hiblobcore');
+    // ── 2D SVG overlay (light scanner ring around the active muscle) ─────────
     const ring      = document.getElementById('hiring');
     const ringouter = document.getElementById('hiringouter');
     const scan      = document.getElementById('hiscan');
+    const blob      = document.getElementById('hiblob');
+    const blobcore  = document.getElementById('hiblobcore');
 
     const hide = () => {
-      [blob, blobcore].forEach(el => { if (el) { el.setAttribute('rx', 0); el.setAttribute('ry', 0); } });
-      [ring, ringouter].forEach(el => { if (el) el.setAttribute('opacity', 0); });
+      [blob, blobcore, ring, ringouter].forEach(el => { if (el) el.setAttribute('opacity', 0); });
       if (scan) scan.setAttribute('opacity', 0);
     };
 
-    if (!blob) { /* noop */ } else if (stopIdx < 0) {
+    if (!ring) { /* noop */ } else if (stopIdx < 0) {
       hide();
     } else {
       const anchor = anchorsRef.current[stopIdx];
@@ -243,47 +161,35 @@ export default function Model({ url, onLoaded }) {
         const dist      = camera.position.distanceTo(wp);
         const pxPerUnit = (size.height / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2))) / dist;
         const stop      = STOPS[stopIdx];
-        const rx        = stop.shape.rx * pxPerUnit * 1.5;
-        const ry        = stop.shape.ry * pxPerUnit * 1.5;
+        const rx        = stop.shape.rx * pxPerUnit * 1.45;
+        const ry        = stop.shape.ry * pxPerUnit * 1.45;
         const op        = intensity * frontFactor;
 
-        // outer glow blob
-        blob.setAttribute('cx', sx); blob.setAttribute('cy', sy);
-        blob.setAttribute('rx', rx); blob.setAttribute('ry', ry);
-        blob.setAttribute('opacity', op.toFixed(3));
+        // Just thin scanner rings — no fill blob (the 3D muscle mesh provides the color)
+        if (blob)     blob.setAttribute('opacity', 0);
+        if (blobcore) blobcore.setAttribute('opacity', 0);
 
-        // inner bright core (~50% size)
-        if (blobcore) {
-          blobcore.setAttribute('cx', sx); blobcore.setAttribute('cy', sy);
-          blobcore.setAttribute('rx', rx * 0.5); blobcore.setAttribute('ry', ry * 0.5);
-          blobcore.setAttribute('opacity', (op * 0.8).toFixed(3));
-        }
-
-        // dashed ring
         ring.setAttribute('cx', sx); ring.setAttribute('cy', sy);
-        ring.setAttribute('rx', rx * 1.06); ring.setAttribute('ry', ry * 1.06);
-        ring.setAttribute('opacity', (op * 0.95).toFixed(3));
+        ring.setAttribute('rx', rx); ring.setAttribute('ry', ry);
+        ring.setAttribute('opacity', (op * 0.85).toFixed(3));
 
-        // outer thin ring
         if (ringouter) {
           ringouter.setAttribute('cx', sx); ringouter.setAttribute('cy', sy);
-          ringouter.setAttribute('rx', rx * 1.18); ringouter.setAttribute('ry', ry * 1.18);
+          ringouter.setAttribute('rx', rx * 1.15); ringouter.setAttribute('ry', ry * 1.15);
           ringouter.setAttribute('opacity', (op * 0.45).toFixed(3));
         }
 
-        // animated horizontal scanner line (oscillates inside the ellipse)
         if (scan) {
-          const scanY = sy + Math.sin(Date.now() * 0.002) * ry * 0.7;
+          const scanY  = sy + Math.sin(Date.now() * 0.002) * ry * 0.65;
           const scanX1 = sx - rx * 0.92;
           const scanX2 = sx + rx * 0.92;
           scan.setAttribute('x1', scanX1); scan.setAttribute('x2', scanX2);
           scan.setAttribute('y1', scanY);  scan.setAttribute('y2', scanY);
-          scan.setAttribute('opacity', (op * 0.7).toFixed(3));
+          scan.setAttribute('opacity', (op * 0.6).toFixed(3));
         }
       }
     }
 
-    // ── Telemetry ─────────────────────────────────────────────────────────────
     if (window.__telemetry) {
       window.__telemetry.setCamY(camera.position.y);
       window.__telemetry.setRot(Math.round(THREE.MathUtils.radToDeg(s.rotY)) % 360);
@@ -299,7 +205,11 @@ export default function Model({ url, onLoaded }) {
         <meshBasicMaterial color={0x7dd3fc} transparent opacity={0.06} side={THREE.DoubleSide} />
       </mesh>
 
+      {/* Body — silhouette / context */}
       <primitive object={model} />
+
+      {/* Per-muscle precise highlight layer — rotates with the body */}
+      <MuscleLayer height={MODEL_HEIGHT} />
 
       {STOPS.map((s, i) => (
         <object3D
