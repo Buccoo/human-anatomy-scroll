@@ -47,7 +47,7 @@ export default function Stage() {
         >
           <Lights />
           <Suspense fallback={null}>
-            <Model url="/assets/human-anatomy.glb" onLoaded={() => setLoaded(true)} />
+            <Model url="/assets/human-anatomy-opt.glb" onLoaded={() => setLoaded(true)} />
           </Suspense>
         </Canvas>
       </div>
