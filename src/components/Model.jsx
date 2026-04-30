@@ -8,7 +8,8 @@ import { setActiveStop } from '../store.js';
 // ── Draco decoder (CDN — no local files needed) ─────────────────────────────
 useGLTF.setDecoderPath('https://www.gstatic.com/draco/versioned/decoders/1.5.6/');
 
-const CYAN = new THREE.Color(0x7dd3fc);
+// highlight color: vivid red
+const HIGHLIGHT_COLOR = new THREE.Color(0xff2a1a);
 
 // ── Position-based zone highlight via shader injection ───────────────────────
 // Works regardless of mesh names — highlights any geometry inside a 3D sphere.
@@ -43,7 +44,7 @@ varying vec3  vWorldPos;`
         `#include <emissivemap_fragment>
 float _dist = length(vWorldPos - uZoneCenter);
 float _zone = 1.0 - smoothstep(uZoneRadius * 0.25, uZoneRadius, _dist);
-totalEmissiveRadiance += vec3(0.49, 0.827, 0.988) * _zone * uZoneIntensity * 2.2;`
+totalEmissiveRadiance += vec3(1.0, 0.16, 0.10) * _zone * uZoneIntensity * 2.8;`
       );
 
     material.userData.shader = shader;
@@ -76,11 +77,8 @@ export default function Model({ url, onLoaded }) {
 
   // Spring state for silky-smooth camera and rotation
   const spring = useRef({
-    camX: 0, camXV: 0,
-    camY: 1.0, camYV: 0,
-    camZ: 5.2, camZV: 0,
-    rotY: 0, rotYV: 0,
-    scrollT: 0,         // smoothed scroll 0..1
+    camX: 0, camY: 1.0, camZ: 5.2, rotY: 0,
+    scrollT: 0,   // smoothed scroll 0..1
   });
 
   // Shared uniforms written every frame — shared by all mesh materials
@@ -174,16 +172,13 @@ export default function Model({ url, onLoaded }) {
     const tgtCamX    = sideOffset * 0.35;
     const tgtRotY    = t * Math.PI * 1.4 + baseRot;
 
-    // ── Spring-damped camera (K=stiffness, D=damping) ────────────────────────
-    const K = 10, D = 0.78;
-    s.camXV  += ((tgtCamX  - s.camX)  * K - s.camXV  * D * 2) * cDt;
-    s.camYV  += ((tgtCamY  - s.camY)  * K - s.camYV  * D * 2) * cDt;
-    s.camZV  += ((tgtCamZ  - s.camZ)  * K - s.camZV  * D * 2) * cDt;
-    s.rotYV  += ((tgtRotY  - s.rotY)  * K - s.rotYV  * D * 2) * cDt;
-    s.camX  += s.camXV * cDt;
-    s.camY  += s.camYV * cDt;
-    s.camZ  += s.camZV * cDt;
-    s.rotY  += s.rotYV * cDt;
+    // ── Exponential smoothing — zero overshoot, zero bounce ─────────────────
+    // factor = 1 - e^(-k·dt). With k=8 the camera reaches ~98% in ~0.6s.
+    const f = 1 - Math.exp(-8 * cDt);
+    s.camX += (tgtCamX - s.camX) * f;
+    s.camY += (tgtCamY - s.camY) * f;
+    s.camZ += (tgtCamZ - s.camZ) * f;
+    s.rotY += (tgtRotY - s.rotY) * f;
 
     camera.position.set(s.camX, s.camY, s.camZ);
     camera.lookAt(0, s.camY, 0);
